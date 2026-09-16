@@ -4,41 +4,57 @@ import flask
 from flask import request
 
 app = flask.Flask(__name__)
+
+# Each entry is a regex pattern matching an obfuscated/variant spelling of a
+# blocked word. Kept as raw pattern strings so new words can be added without
+# touching the matching logic below.
+BLOCKED_WORD_PATTERNS = [
+    r'[zZ]{1}[eE]+[bB]+[iI]*',
+    r'[mM]*[nN]{1}[aA]+[yY]+[eE]*[kK]+[aA]*',
+    r'[3]{0,1}[aA]+[sS]+[bB]+[aA]+',
+    r'[mM]+[iI]+[bB]+[oO]+[uU]+[nN]+',
+    r'[Ww]+[aA]+[bB]+[nN]+[aA]+',
+    r'[mM]+[aA]+[kK]+[7]+[oO]+[uU]+[tT]{1}',
+    r'[kK]+[aA]+[7]+[tT]+[aA]+',
+    r'[kK]+[aA]+[bB]+[oO]+[uU]+[lL]+',
+    r'[zZ]+[aA]+[bB]+[oO]+[uU]+[rR]+[aA]*',
+    r'[zZ]+[bB]+[aA]+[rR]+',
+    r'[nN]+[aA]+[mM]+|[9]+[aA]+[7hH]+[bB]+[aA]+|[9]+[aA]+[7hH]+[bB]+[oO]+[uU]+[nN]+',
+]
+
+VALID_OPS = {"rp", "rm"}
+
+
+def apply_op(word, op):
+    if op == "rp":
+        return "*" * len(word)
+    if op == "rm":
+        return ""
+    return word
+
+
 @app.route('/do', methods=['GET', 'POST'])
 def home():
-    global op
-    if request.method == 'POST':
-        p = request.form.get('string')
-        c = request.form.get('c')
-        op = request.form.get('op')
-        r = p.split(" ")
+    if request.method != 'POST':
+        return {"error": "use POST with form fields 'string' and 'op'"}, 405
 
-    for i in range(len(r)):
-        searchObj1 = re.search(r'[z,Z]{1}[e,E]+[b,B]+[i,I]*', r[i])
-        searchObj2 = re.search(r'[m,M]*[n,N]{1}[a,A]+[y,Y]+[e,E]*[k,K]+[a,A]*', r[i])
-        searchObj3 = re.search(r'[3]{0,1}[a,A]+[s,S]+[b,B]+[a,A]+', r[i])
-        searchObj5 = re.search(r'[m,M]+[i,I]+[b,B]+[o,O]+[u,U]+[n,N]+', r[i])
-        searchObj6 = re.search(r'[W,w]+[a,A]+[b,B]+[n,N]+[a,A]+', r[i])
-        searchObj7 = re.search(r'[m,M]+[a,A]+[k,K]+[7]+[o,O]+[U,u]+[t,T]{1}', r[i])
-        searchObj8 = re.search(r'[k,K]+[a,A]+[7]+[t,T]+[a,A]+', r[i])
-        searchObj9 = re.search(r'[k,K]+[a,A]+[b,B]+[o,O]+[U,u]+[l,L]+', r[i])
-        searchObj10 = re.search(r'[z,Z]+[a,A]+[b,B]+[o,O]+[U,u]+[R,r]+[a,A]*', r[i])
-        searchObj11 = re.search(r'[z,Z]+[b,B]+[a,A]+[R,r]+', r[i])
-        searchObj12 = re.search(r'[n,N]+[a,A]+[m,M]+|[9]+[a,A]+[7,h,H]+[b,B]+[a,A]+|[9]+[a,A]+[7,h,H]+[b,B]+[o,O]+[u,U]+[n,N]+', r[i])
+    text = request.form.get('string')
+    op = request.form.get('op')
+
+    if not text:
+        return {"error": "missing required form field 'string'"}, 400
+    if op not in VALID_OPS:
+        return {"error": "invalid param op"}, 400
+
+    words = text.split(" ")
+    for i, word in enumerate(words):
+        if any(re.search(pattern, word) for pattern in BLOCKED_WORD_PATTERNS):
+            words[i] = apply_op(word, op)
+
+    return {"res": " ".join(words)}
 
 
-        if searchObj1 or searchObj2 or  searchObj3 or searchObj5 or searchObj6 or searchObj7 or searchObj8 or searchObj9 or searchObj10 or searchObj11 or searchObj12:
-            if op == "rp":
-                s = "*"*len(r[i])
-                r[i] = s
-            elif op == "rm":
-                r[i] = ""
-            else:
-                return {"error": "invalid param op"}
-
-
-    str = ' '
-    return{"res": str.join(r)}
 port = int(os.environ.get("PORT", 5000))
 if __name__ == "__main__":
-        app.run(host='0.0.0.0', port=port, debug=True)
+    debug = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
+    app.run(host='0.0.0.0', port=port, debug=debug)
