@@ -58,3 +58,10 @@ Response:
 
 If `string` is missing or `op` isn't `rp`/`rm`, the API responds with
 `400` and `{"error": "..."}`.
+
+## Running tests
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest
+```
